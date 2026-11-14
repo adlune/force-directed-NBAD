@@ -59,7 +59,7 @@ The last command simulates every minute between 10:00 and 11:00 and writes one r
 
 ## Current status
 
-The simulation can run over consecutive minutes in parallel. Next step is running full days and comparing the benign Monday behavior against Friday's attacks.
+The simulation runs over consecutive minutes in parallel. A review found that Friday's port scan and DDoS do not change the IP graph, and that the layout energy mostly follows the number of hosts, so the next step is a controlled test of which attacks the method can see.
 
 ## About
 
@@ -67,7 +67,7 @@ Made by Adrian Lara (contact@adrianlara.dev).
 
 This project was developed as a part of a Modeling and Simulation course, under the [MIT License](LICENSE).
 
-Development was assisted by Claude Code (Opus 5.5, Anthropic) as a collaborative learning tool; all code and documentation were reviewed by the author.
+Development was assisted by Claude Code (Anthropic) as a collaborative learning tool; all code and documentation were reviewed by the author.
 
 ### References
 

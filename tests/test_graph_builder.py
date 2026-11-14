@@ -6,7 +6,23 @@ correct graph we can work out on paper.
 import numpy as np
 import pandas as pd
 
-from graph_builder import build_graph, flows_in_window
+from graph_builder import build_graph, flows_in_window, parse_timestamps
+
+
+def test_timestamps_with_seconds_are_day_first():
+    # the format with seconds writes the day before the month; hours below 8
+    # are afternoon hours on a 12 hour clock, 8 to 12 are left as they are
+    raw = pd.Series([" 03/07/2017 08:55:58", "03/07/2017 12:10:00", "03/07/2017 1:05:09"])
+    expected = pd.to_datetime(["2017-07-03 08:55:58", "2017-07-03 12:10:00",
+                               "2017-07-03 13:05:09"])
+    assert list(parse_timestamps(raw)) == list(expected)
+
+
+def test_timestamps_without_seconds_are_month_first():
+    raw = pd.Series(["7/7/2017 9:34", "7/7/2017 12:59", "7/7/2017 3:30", "7/7/2017 5:02"])
+    expected = pd.to_datetime(["2017-07-07 09:34", "2017-07-07 12:59",
+                               "2017-07-07 15:30", "2017-07-07 17:02"])
+    assert list(parse_timestamps(raw)) == list(expected)
 
 
 def make_flows():

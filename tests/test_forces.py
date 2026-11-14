@@ -7,7 +7,32 @@ import numpy as np
 import pytest
 
 from example_graphs import two_cliques, two_nodes
-from force_simulation import energy, net_forces, pairwise, stiffness
+from force_simulation import (energy, move, net_forces, pairwise,
+                              residual_force, stiffness)
+
+
+def test_residual_ignores_force_pushing_into_a_wall():
+    # node 0 rests on the right wall and is pushed further right: the wall
+    # cancels that push, so only its upward part counts. node 1 is free
+    positions = np.array([[0.5, 0.0], [0.0, 0.0]])
+    forces = np.array([[4.0, 0.3], [0.1, 0.0]])
+    assert np.isclose(residual_force(positions, forces, 1.0, 1.0), 0.3)
+    # a push away from the wall is not cancelled
+    forces = np.array([[-4.0, 0.3], [0.1, 0.0]])
+    assert np.isclose(residual_force(positions, forces, 1.0, 1.0), np.hypot(4.0, 0.3))
+
+
+def test_move_caps_the_step_and_stays_in_the_frame():
+    positions = np.array([[0.0, 0.0], [0.0, 0.0], [0.45, 0.0]])
+    forces = np.array([[0.02, 0.0], [3.0, 4.0], [1.0, 0.0]])
+    moved = move(positions, forces, temperature=0.1, width=1.0, height=1.0,
+                 step_size=np.array([0.5, 0.5, 0.5]))
+    # small force: the step is step_size * force
+    assert np.allclose(moved[0], [0.01, 0.0])
+    # large force: the step has length temperature, along the force
+    assert np.allclose(moved[1], [0.06, 0.08])
+    # a step that would leave the frame ends on its edge
+    assert np.allclose(moved[2], [0.5, 0.0])
 
 
 def test_two_nodes_at_distance_k_feel_no_force():
