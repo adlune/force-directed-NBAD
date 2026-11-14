@@ -63,20 +63,30 @@ def net_forces(positions, diff, dist, adjacency, k, gravity=0.0):
     return forces - gravity * positions
 
 
-def energy(positions, dist, adjacency, k, gravity=0.0):
+def energy_terms(positions, dist, adjacency, k, gravity=0.0):
     """
-    total energy:
-      E = sum over edges of d**3 / (3k)  -  sum over pairs u < v of k**2 ln d
-          + (gravity / 2) * sum over nodes of |x_v|**2
-    each pair is counted once by keeping only the upper triangle of the
-    distance table (row < column).
+    the three parts of the energy, returned separately:
+      springs    sum over edges of d**3 / (3k)
+      repulsion  minus the sum over pairs u < v of k**2 ln d
+      gravity    (gravity / 2) * sum over nodes of |x_v|**2
+    only the springs depend on which nodes are connected. each pair is
+    counted once by keeping only the upper triangle of the distance table
+    (row < column).
     """
     rows, cols = np.triu_indices(len(positions), 1)
     d = dist[rows, cols]
     a = adjacency[rows, cols]
-    pair_energy = np.sum(a * d**3 / (3 * k)) - np.sum(k**2 * np.log(d))
+    springs = np.sum(a * d**3 / (3 * k))
+    repulsion = -np.sum(k**2 * np.log(d))
     gravity_energy = gravity / 2 * np.sum(positions**2)
-    return pair_energy + gravity_energy
+    return springs, repulsion, gravity_energy
+
+
+def energy(positions, dist, adjacency, k, gravity=0.0):
+    """total energy E: the sum of the three terms of energy_terms."""
+    springs, repulsion, gravity_energy = energy_terms(positions, dist, adjacency,
+                                                      k, gravity)
+    return springs + repulsion + gravity_energy
 
 
 def residual_force(positions, forces, width, height):
@@ -165,8 +175,8 @@ def run_simulation(adjacency, width=1.0, height=1.0, c=0.3, positions=None,
                          this off
 
     returns a dictionary with the final positions, k, the tolerance, whether
-    it converged, the number of iterations, the final energy, and the history
-    if recorded.
+    it converged, the number of iterations, the final energy, its spring
+    part, and the history if recorded.
     """
     n = len(adjacency)
     k = ideal_distance(n, width, height, c)
@@ -217,13 +227,16 @@ def run_simulation(adjacency, width=1.0, height=1.0, c=0.3, positions=None,
 
     # the energy of the final layout is computed once, whatever was recorded
     _, dist = pairwise(positions, min_distance)
+    springs, repulsion, gravity_energy = energy_terms(positions, dist, adjacency,
+                                                      k, gravity)
     result = {
         "positions": positions,
         "k": k,
         "tolerance": tolerance,
         "converged": converged,
         "iterations": iterations,
-        "energy": energy(positions, dist, adjacency, k, gravity),
+        "energy": springs + repulsion + gravity_energy,
+        "spring_energy": springs,
     }
     if record_history:
         result["history"] = {name: np.array(values) for name, values in history.items()}

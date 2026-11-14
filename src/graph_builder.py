@@ -144,6 +144,33 @@ def build_graph(window_flows):
     return nodes, adjacency
 
 
+def nodes_outside_largest_component(adjacency):
+    """
+    number of nodes that are not in the largest connected piece of the graph.
+    a component is a set of nodes that can reach each other along edges;
+    most windows are one large component plus a few small separate ones.
+    """
+    n = len(adjacency)
+    visited = np.zeros(n, dtype=bool)
+    largest = 0
+    for first in range(n):
+        if visited[first]:
+            continue
+        # collect every node reachable from `first`: take a node from the
+        # list, add its unvisited neighbours to the list, repeat until empty
+        to_visit = [first]
+        visited[first] = True
+        size = 0
+        while to_visit:
+            node = to_visit.pop()
+            size += 1
+            neighbours = np.flatnonzero((adjacency[node] > 0) & ~visited)
+            visited[neighbours] = True
+            to_visit.extend(neighbours)
+        largest = max(largest, size)
+    return n - largest
+
+
 if __name__ == "__main__":
     # quick summary when run directly:
     # python src/graph_builder.py data/raw/Monday-WorkingHours.pcap_ISCX.csv

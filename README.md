@@ -26,7 +26,7 @@ There is no mass or velocity in the simulation. At every iteration each node sim
 
 The example has two valleys with a saddle point between them. The energy of a real window has many valleys, so different starting layouts can settle in slightly different equilibria.
 
-(not yet implemented) Attacks will change the shape and overall behavior of the traffic. The hypothesis is that these changes show up in the physics: a different energy at equilibrium, nodes that show unusual movement, and more iterations to settle. Measuring these numbers on a benign baseline and flagging numbers that deviate from it makes this a form of novelty detection.
+The hypothesis was that attacks change the shape of the traffic, and that the change shows up in the physics as a different energy at equilibrium. Measuring that energy on benign traffic and flagging the minutes that deviate from it is a form of novelty detection.
 
 ## Example
 
@@ -34,6 +34,23 @@ The example has two valleys with a saddle point between them. The energy of a re
 
 One minute of benign traffic (Monday, 10:00) with 277 hosts settling into equilibrium.
 
+## Results
+
+The simulation converges on real traffic, the energy falls at every iteration, and the tests check the forces against the energy they come from. The question was whether its energy is a useful detector, and that took two steps.
+
+**The attacks in the dataset do not change the graph.** Friday's port scan and DDoS are each thousands of flows between a single pair of hosts, because the attackers sit behind a firewall that rewrites their address. A graph that joins two hosts once, however much they talk, looks the same with or without them. So the attacks were injected instead: synthetic ones that do change who talks to whom, added to benign Monday minutes in sizes from 5 to 160 new edges.
+
+![The same benign minute drawn without an attack and with each of the three injected attack shapes](docs/figures/injection_layouts.png)
+
+Three shapes cover the cases, since the graph has no direction: a new star (a scanner sweeping unused addresses), a grown hub (a DDoS on a busy host), and cross links (a scan that reaches live hosts).
+
+**The energy mostly counts hosts.** At equilibrium it is about 0.104 per node, whatever the edges are. To compare minutes of different sizes, a straight line against the number of nodes is fitted on benign minutes, and each minute is scored by its distance from that line. A score beyond ±2 is flagged. Plain counts of the graph (edges, largest degree, nodes outside the main connected piece) get the same treatment, so the comparison is fair.
+
+![Fraction of attacked minutes flagged by each measurement, for each attack shape and size](docs/figures/injection_study.png)
+
+The energy does react, and in a direction that depends on the shape: cross links stretch the springs and raise it, while a separate star is relaxed and lowers it. But it reacts late, at about 80 new edges, and in every shape a plain count reacts first. The reason is that four plain counts predict the benign energy almost exactly (R² = 0.9994). The energy at equilibrium is a faithful summary of the structure of the graph, which is exactly why it adds little to a detector that can already count.
+
+So the model is sound as a simulation and its sensitivity is measured, but the total energy is not a better detector than counting. What remains untested is a local measurement: which host is out of place in the layout.
 
 
 ## Usage
@@ -57,9 +74,12 @@ python src/run_windows.py data/raw/Monday-WorkingHours.pcap_ISCX.csv --start 10:
 
 The last command simulates every minute between 10:00 and 11:00 and writes one row of measurements per minute to **results/windows.csv**.
 
-## Current status
+The injection study is two more commands. The first runs 774 simulations (about half an hour on 4 cores) and the second prints the table and draws the two figures of the Results section.
 
-The simulation runs over consecutive minutes in parallel. A review found that Friday's port scan and DDoS do not change the IP graph, and that the layout energy mostly follows the number of hosts, so the next step is a controlled test of which attacks the method can see.
+```bash
+python src/injection_study.py data/raw/Monday-WorkingHours.pcap_ISCX.csv
+python src/injection_report.py results/injection_study.csv data/raw/Monday-WorkingHours.pcap_ISCX.csv
+```
 
 ## About
 

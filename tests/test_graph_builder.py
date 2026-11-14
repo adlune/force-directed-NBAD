@@ -6,7 +6,8 @@ correct graph we can work out on paper.
 import numpy as np
 import pandas as pd
 
-from graph_builder import build_graph, flows_in_window, parse_timestamps
+from graph_builder import (build_graph, flows_in_window,
+                           nodes_outside_largest_component, parse_timestamps)
 
 
 def test_timestamps_with_seconds_are_day_first():
@@ -23,6 +24,14 @@ def test_timestamps_without_seconds_are_month_first():
     expected = pd.to_datetime(["2017-07-07 09:34", "2017-07-07 12:59",
                                "2017-07-07 15:30", "2017-07-07 17:02"])
     assert list(parse_timestamps(raw)) == list(expected)
+
+
+def test_nodes_outside_largest_component():
+    # a chain of three nodes, a separate pair, and a node with no edges
+    adjacency = np.zeros((6, 6), dtype=int)
+    for a, b in [(0, 1), (1, 2), (3, 4)]:
+        adjacency[a, b] = adjacency[b, a] = 1
+    assert nodes_outside_largest_component(adjacency) == 3
 
 
 def make_flows():
