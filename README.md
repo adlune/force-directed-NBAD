@@ -40,9 +40,9 @@ The simulation converges on real traffic, the energy falls at every iteration, a
 
 **The attacks in the dataset do not change the graph.** Friday's port scan and DDoS are each thousands of flows between a single pair of hosts, because the attackers sit behind a firewall that rewrites their address. A graph that joins two hosts once, however much they talk, looks the same with or without them. So the attacks were injected instead: synthetic ones that do change who talks to whom, added to benign Monday minutes in sizes from 5 to 160 new edges.
 
-![The same benign minute drawn without an attack and with each of the three injected attack shapes](docs/figures/injection_layouts.png)
+![One benign minute as each of the three injected attacks grows from 5 to 160 edges, with the energy score and a plain count score drawn below each layout](docs/figures/injection_growth.gif)
 
-Three shapes cover the cases, since the graph has no direction: a new star (a scanner sweeping unused addresses), a grown hub (a DDoS on a busy host), and cross links (a scan that reaches live hosts).
+Three shapes cover the cases, since the graph has no direction: a new star (a scanner sweeping unused addresses), a grown hub (a DDoS on a busy host), and cross links (a scan that reaches live hosts). The animation shows one benign minute as each attack grows, in black, and the layout relaxing after every step. It is an illustration of a single minute; the evidence is the chart further down.
 
 **The energy mostly counts hosts.** At equilibrium it is about 0.104 per node, whatever the edges are. To compare minutes of different sizes, a straight line against the number of nodes is fitted on benign minutes, and each minute is scored by its distance from that line. A score beyond ±2 is flagged. Plain counts of the graph (edges, largest degree, nodes outside the main connected piece) get the same treatment, so the comparison is fair.
 
@@ -74,11 +74,12 @@ python src/run_windows.py data/raw/Monday-WorkingHours.pcap_ISCX.csv --start 10:
 
 The last command simulates every minute between 10:00 and 11:00 and writes one row of measurements per minute to **results/windows.csv**.
 
-The injection study is two more commands. The first runs 774 simulations (about half an hour on 4 cores) and the second prints the table and draws the two figures of the Results section.
+The injection study is three more commands. The first runs 774 simulations (about half an hour on 4 cores), the second prints the table and draws the chart of the Results section, and the third makes the animation.
 
 ```bash
 python src/injection_study.py data/raw/Monday-WorkingHours.pcap_ISCX.csv
-python src/injection_report.py results/injection_study.csv data/raw/Monday-WorkingHours.pcap_ISCX.csv
+python src/injection_report.py results/injection_study.csv
+python src/injection_animation.py results/injection_study.csv data/raw/Monday-WorkingHours.pcap_ISCX.csv
 ```
 
 ## About

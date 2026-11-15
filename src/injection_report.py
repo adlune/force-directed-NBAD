@@ -53,6 +53,13 @@ shape_titles = {
     "cross_links": "Cross links",
 }
 threshold = 2.0
+# for each shape, the plain count that reacts to it first, and its label
+plain_count = {
+    "new_star": ("outside", "nodes outside main component"),
+    "grown_hub": ("max_degree", "largest degree"),
+    "cross_links": ("edges", "edges"),
+}
+score_limit = 10.0      # scores beyond this are drawn at the edge of the panel
 
 
 def flag_table(table):
@@ -99,6 +106,67 @@ def draw(rates, false_alarms, path):
              "plain counts of the graph; all with the node count removed",
              fontsize=10, color=theme.ink_secondary, va="top")
     fig.tight_layout(rect=(0, 0, 1, 0.86), w_pad=2)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def draw_evidence(table, path):
+    """
+    every simulation of the study as one dot: its score against the size of
+    the attack, for the energy (top row) and for the plain count that sees
+    each shape best (bottom row). position 0 holds the unattacked test
+    observations; a thin line follows each attacked window (mean of its
+    seeds) from its unattacked twin through the sizes.
+    """
+    fit = table[table["group"] == "fit"]
+    nodes = table["nodes"].to_numpy(float)
+    scores = pd.DataFrame(index=table.index)
+    for name in measurements:
+        line = fit_line(fit["nodes"].to_numpy(float), fit[name].to_numpy(float))
+        scores[name] = np.clip(z_score(nodes, table[name].to_numpy(float), line),
+                               -score_limit, score_limit)
+
+    stage_sizes = sorted(table["size"].unique())
+    place = {size: i for i, size in enumerate(stage_sizes)}
+    benign = table["group"] == "test"
+    attacked_windows = table.loc[table["group"] == "attacked", "window"].unique()
+
+    fig, axes = plt.subplots(2, 3, figsize=(12, 6.8), sharex=True, sharey=True)
+    for column, (shape, title) in enumerate(shape_titles.items()):
+        rows = [("energy", "energy score"), plain_count[shape]]
+        for ax, (name, label) in zip(axes[:, column], rows):
+            for level in (-threshold, threshold):
+                ax.axhline(level, color=theme.ink_muted, linewidth=1,
+                           linestyle=(0, (4, 3)))
+            # the unattacked test observations, spread sideways by their seed
+            ax.scatter((table["seed"][benign] - 1) * 0.12, scores[name][benign],
+                       s=9, color=theme.gray_500, linewidths=0, zorder=2)
+            part = (table["shape"] == shape) & (table["group"] == "attacked")
+            x = table["size"][part].map(place) + (table["seed"][part] - 1) * 0.12
+            ax.scatter(x, scores[name][part], s=9, color=theme.ink,
+                       linewidths=0, zorder=3)
+            # one line per attacked window: twin at 0, then each size
+            for window in attacked_windows:
+                own = (table["window"] == window) & (part | benign)
+                means = scores[name][own].groupby(table["size"][own]).mean()
+                ax.plot([place[size] for size in means.index], means.to_numpy(),
+                        color=theme.gray_300, linewidth=0.8, zorder=1)
+            ax.set_ylim(-5, score_limit + 0.8)
+            ax.grid(axis="x", visible=False)
+            ax.set_title(f"{title}: {label}" if name != "energy" else title,
+                         fontsize=10)
+            if column == 0:
+                ax.set_ylabel(f"{'energy' if name == 'energy' else 'plain count'} score")
+        axes[1, column].set_xticks(range(len(stage_sizes)))
+        axes[1, column].set_xticklabels(stage_sizes)
+        axes[1, column].set_xlabel("attack size (new edges)")
+
+    fig.text(0.015, 0.975, "Every simulation of the injection study",
+             fontsize=14, fontweight="semibold", color=theme.ink, va="top")
+    fig.text(0.015, 0.925, "each dot is one simulation; gray dots at 0 are the "
+             "unattacked minutes; a line follows each attacked minute; dashed: "
+             "the ±2 threshold", fontsize=10, color=theme.ink_secondary, va="top")
+    fig.tight_layout(rect=(0, 0, 1, 0.89), w_pad=2, h_pad=1.5)
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
@@ -178,6 +246,7 @@ if __name__ == "__main__":
     print(rates.round(2).to_string())
 
     draw(rates, false_alarms, "results/injection_study.png")
+    draw_evidence(table, "results/injection_evidence.png")
     # with the flows file as second argument, also draw the example layouts
     if len(sys.argv) > 2:
         draw_layouts(load_flows(sys.argv[2]), table, "results/injection_layouts.png")
